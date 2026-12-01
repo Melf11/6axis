@@ -722,6 +722,17 @@
         }
       }
     },
+    "Abstand darf nicht 0 sein": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance must not be 0"
+          }
+        }
+      }
+    },
     "Abstand muss größer als 0 sein": {
       "extractionState": "manual",
       "localizations": {
@@ -2389,6 +2400,17 @@
         }
       }
     },
+    "Der Radius würde 0 oder kleiner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The radius would become 0 or less"
+          }
+        }
+      }
+    },
     "Der Wert ist zu groß für diesen Körper": {
       "localizations": {
         "en": {
@@ -3937,6 +3959,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Click a face or edge – a second one for distance and angle."
+          }
+        }
+      }
+    },
+    "Fläche versetzen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offset face"
+          }
+        }
+      }
+    },
+    "Fläche versetzen ergab nichts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offset face produced nothing"
+          }
+        }
+      }
+    },
+    "Fläche versetzen fehlgeschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offset face failed"
           }
         }
       }
@@ -6444,11 +6498,22 @@
       }
     },
     "Nur ebene Flächen können extrudiert werden": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Only planar faces can be extruded"
+          }
+        }
+      }
+    },
+    "Nur ebene und zylindrische Flächen können extrudiert werden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only planar and cylindrical faces can be extruded"
           }
         }
       }

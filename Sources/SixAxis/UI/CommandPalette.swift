@@ -122,9 +122,10 @@ extension Editor {
                    command("deleteSketch", String(localized: "Skizze löschen"), "trash") { self.deleteFeature(s) }]
                 + tidy
         case let .face(b, i):
-            let planar = state.bodies[b]?.faceInfo(at: i)?.isPlanar == true
+            let info = state.bodies[b]?.faceInfo(at: i)
+            let planar = info?.isPlanar == true
             return [command("sketchOnFace", String(localized: "Skizze auf dieser Fläche"), "pencil.and.outline", available: planar) { self.beginCommand(.sketchPlane) }]
-                + (planar ? general(["extrude", "hole"]) : [])
+                + (planar ? general(["extrude", "hole"]) : info?.isCylinder == true ? general(["extrude"]) : [])
                 + general(["shell"])
                 + editStep(state.bodies[b]?.sourceFeature)
                 + [hideBody(b)]

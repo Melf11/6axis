@@ -1,6 +1,9 @@
 # English translations for Resources/Localizable.xcstrings (German source). Applied by
 # scripts/apply-translations.py; after that the catalog is the source of truth (edit it in Xcode or here).
 EN = {
+"Nur ebene und zylindrische Flächen können extrudiert werden": "Only planar and cylindrical faces can be extruded",
+"Fläche versetzen": "Offset face", "Fläche versetzen fehlgeschlagen": "Offset face failed", "Fläche versetzen ergab nichts": "Offset face produced nothing",
+"Der Radius würde 0 oder kleiner": "The radius would become 0 or less", "Abstand darf nicht 0 sein": "Distance must not be 0",
 "DWG importieren": "Import DWG", "DWG importieren …": "Import DWG …", "DWG wird gelesen …": "Reading DWG …",
 "Das ist keine DWG-Datei.": "This is not a DWG file.",
 "Diese DWG-Version wird nicht unterstützt (%@). Lesbar sind die Formate R13 bis 2018.": "This DWG version is not supported (%@). Formats R13 to 2018 can be read.",

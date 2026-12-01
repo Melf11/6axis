@@ -443,7 +443,7 @@ public final class ModelBuilder: @unchecked Sendable {
             guard let body = state.bodies[fr.body], let idx = body.resolve(fr.face), let info = body.faceInfos[idx] else {
                 throw KernelError("Fläche nicht mehr gefunden")
             }
-            guard info.isPlanar else { throw KernelError("Nur ebene Flächen können extrudiert werden") }
+            guard info.isPlanar else { throw KernelError("Nur ebene und zylindrische Flächen können extrudiert werden") }
             out.append((try body.shape.face(idx), info.normal))
         }
         if out.isEmpty { throw KernelError("Kein Profil ausgewählt") }
@@ -453,19 +453,32 @@ public final class ModelBuilder: @unchecked Sendable {
     func applyExtrude(_ f: Feature, _ e: ExtrudeFeature, _ state: inout ModelState, _ ev: inout Evaluator) throws {
         let d1 = try ev.evaluate(e.distance)
         let d2 = e.extent == .twoSides ? try ev.evaluate(e.distance2) : 0
+        // Range along the normal the material spans.
+        let (a, b): (Double, Double)
+        switch e.extent {
+        case .oneSide: (a, b) = (0, d1)
+        case .symmetric: (a, b) = (-d1 / 2, d1 / 2)
+        case .twoSides: (a, b) = (-d2, d1)
+        }
         var tools: [Shape] = []
-        for (face, n) in try profileFaces(e.profiles, e.faces, state) {
-            switch e.extent {
-            case .oneSide:
-                tools.append(try face.extruded(n * d1))
-            case .symmetric:
-                tools.append(try face.translated(-n * d1 / 2).extruded(n * d1))
-            case .twoSides:
-                tools.append(try face.translated(-n * d2).extruded(n * (d1 + d2)))
-            }
+        let round = e.faces.filter { isCylinderFace($0, state) }
+        let flat = e.faces.filter { !round.contains($0) }
+        let flatFaces = round.isEmpty || !e.profiles.isEmpty || !flat.isEmpty ? try profileFaces(e.profiles, flat, state) : []
+        for (face, n) in flatFaces {
+            tools.append(a == 0 ? try face.extruded(n * b) : try face.translated(n * a).extruded(n * (b - a)))
+        }
+        // Round faces move along their radius: pulling the bore or the outside of a tube changes its radius.
+        for fr in round {
+            guard let body = state.bodies[fr.body], let idx = body.resolve(fr.face) else { throw KernelError("Fläche nicht mehr gefunden") }
+            tools.append(try body.shape.cylinderFaceOffset(face: idx, from: a, to: b))
         }
         state.tools[f.id] = FeatureTool(shapes: tools, operation: e.operation, targets: e.targets)
-        try combine(tools, op: e.operation, targets: e.targets, feature: f.id, &state)
+        try combine(tools, op: e.operation, targets: e.targets, preferred: e.faces.map(\.body), feature: f.id, &state)
+    }
+
+    func isCylinderFace(_ fr: BodyFaceRef, _ state: ModelState) -> Bool {
+        guard let body = state.bodies[fr.body], let idx = body.resolve(fr.face) else { return false }
+        return body.faceInfos[idx]?.isCylinder == true
     }
 
     func applyRevolve(_ f: Feature, _ r: RevolveFeature, _ state: inout ModelState, _ ev: inout Evaluator) throws {
@@ -507,19 +520,27 @@ public final class ModelBuilder: @unchecked Sendable {
         }
     }
 
-    func combine(_ tools: [Shape], op: BodyOperation, targets: [UUID], feature: UUID, _ state: inout ModelState) throws {
+    /// `preferred`: bodies the tool grows from (the owners of extruded faces); without explicit targets
+    /// they come first, so a join keeps their identity.
+    func combine(_ tools: [Shape], op: BodyOperation, targets: [UUID], preferred: [UUID] = [],
+                 feature: UUID, _ state: inout ModelState) throws {
         guard !tools.isEmpty else { throw KernelError("Keine Geometrie erzeugt") }
         let tool = tools.count == 1 ? tools[0] : try Shape.fuseAll(tools)
 
+        /// Bodies the tool really touches or overlaps. The bounding boxes only pre-filter: a box around
+        /// a curved or hollow part (a bracket, a tube) overlaps much more than the part itself.
         func overlapping() -> [UUID] {
             guard let tb = tool.boundingBox else { return [] }
-            return state.bodyOrder.filter { id in
-                guard let bb = state.bodies[id]?.shape.boundingBox else { return false }
-                let eps = 1e-6
-                return !(bb.max.x < tb.min.x - eps || bb.min.x > tb.max.x + eps ||
-                         bb.max.y < tb.min.y - eps || bb.min.y > tb.max.y + eps ||
-                         bb.max.z < tb.min.z - eps || bb.min.z > tb.max.z + eps)
+            let eps = 1e-6
+            let hits = state.bodyOrder.filter { id in
+                guard let shape = state.bodies[id]?.shape, let bb = shape.boundingBox else { return false }
+                guard !(bb.max.x < tb.min.x - eps || bb.min.x > tb.max.x + eps ||
+                        bb.max.y < tb.min.y - eps || bb.min.y > tb.max.y + eps ||
+                        bb.max.z < tb.min.z - eps || bb.min.z > tb.max.z + eps) else { return false }
+                guard let d = shape.distance(to: tool) else { return true }
+                return d.distance <= 1e-5
             }
+            return hits.filter { preferred.contains($0) } + hits.filter { !preferred.contains($0) }
         }
         let chosen = targets.isEmpty ? overlapping() : targets.filter { state.bodies[$0] != nil }
 

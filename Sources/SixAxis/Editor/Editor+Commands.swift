@@ -63,7 +63,7 @@ extension Editor {
         case .extrude:
             var e = ExtrudeFeature()
             e.profiles = selectedProfiles()
-            e.faces = selectedPlanarFaces()
+            e.faces = selectedExtrudableFaces()
             if e.profiles.isEmpty && e.faces.isEmpty, let auto = singleProfileOfLatestSketch() { e.profiles = [auto] }
             e.operation = state.bodyOrder.isEmpty ? .newBody : (e.faces.isEmpty ? .newBody : .join)
             featureKind = .extrude(e)
@@ -179,9 +179,9 @@ extension Editor {
         }
     }
 
-    func selectedPlanarFaces() -> [BodyFaceRef] {
+    func selectedExtrudableFaces() -> [BodyFaceRef] {
         selection.compactMap { p in
-            guard case let .face(b, i) = p, let body = state.bodies[b], body.faceInfo(at: i)?.isPlanar == true,
+            guard case let .face(b, i) = p, let body = state.bodies[b], body.faceInfo(at: i)?.isExtrudable == true,
                   let ref = body.faceRef(i) else { return nil }
             return BodyFaceRef(body: b, face: ref)
         }
@@ -270,7 +270,7 @@ extension Editor {
             return false
         case .extrude:
             if case .profile = p { return true }
-            if case let .face(b, i) = p { return state.bodies[b]?.faceInfo(at: i)?.isPlanar == true }
+            if case let .face(b, i) = p { return state.bodies[b]?.faceInfo(at: i)?.isExtrudable == true }
             return false
         case .revolve:
             if cmd.activeInput == 1 { return axisRef(for: p) != nil }
@@ -388,7 +388,8 @@ extension Editor {
             origin = sb.plane.point(sb.resolve(p)?.center ?? p.sample)
             normal = sb.plane.normal
         } else if let f = e.faces.first, let body = pre.bodies[f.body], let idx = body.resolve(f.face), let info = body.faceInfos[idx] {
-            origin = info.centroid
+            // A round face's centroid lies on its axis; the arrow starts on the surface instead.
+            origin = info.isPlanar ? info.centroid : info.origin
             normal = info.normal
         }
         guard let origin, let normal else { return nil }

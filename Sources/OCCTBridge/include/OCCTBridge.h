@@ -122,6 +122,9 @@ int32_t ob_shape_sharp_edges(const OBShape *s, int32_t *out, int32_t capacity);
 OBShape *ob_fillet(const OBShape *s, const int32_t *edges, int32_t count, double radius);
 OBShape *ob_chamfer(const OBShape *s, const int32_t *edges, int32_t count, double distance);
 OBShape *ob_shell(const OBShape *s, const int32_t *faces, int32_t count, double thickness);
+/// Solid between a cylindrical face and its copies offset by `a` and `b` along the face normal
+/// (a ring or ring sector around the same axis): what pushing or pulling a round face adds or removes.
+OBShape *ob_cylinder_face_offset(const OBShape *s, int32_t face, double a, double b);
 
 int32_t ob_face_info(const OBShape *s, int32_t index, OBFaceInfo *out);
 int32_t ob_edge_info(const OBShape *s, int32_t index, OBEdgeInfo *out);

@@ -182,6 +182,11 @@ public final class Shape: @unchecked Sendable {
         try Shape.wrap(ob_boolean(handle, other.handle, op.rawValue), "Boolesche Operation fehlgeschlagen")
     }
 
+    /// Ring (or ring sector) between a cylindrical face offset by `a` and by `b` along its normal.
+    public func cylinderFaceOffset(face: Int, from a: Double, to b: Double) throws -> Shape {
+        try Shape.wrap(ob_cylinder_face_offset(handle, Int32(face), a, b), "Fläche versetzen fehlgeschlagen")
+    }
+
     public var isValid: Bool { ob_shape_is_valid(handle) != 0 }
 
     /// Edges with a real corner: what "all edges of the body" means for a fillet or chamfer.
@@ -328,6 +333,8 @@ public struct FaceInfo: Sendable {
     public var axisRange: ClosedRange<Double> = 0...0
 
     public var isCylinder: Bool { surface == .cylinder }
+    /// Faces an extrusion can push or pull: planes along their normal, cylinders along their radius.
+    public var isExtrudable: Bool { isPlanar || isCylinder }
 }
 
 public struct EdgeInfo: Sendable {

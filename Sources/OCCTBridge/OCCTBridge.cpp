@@ -67,6 +67,7 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Compound.hxx>
 #include <gp_Ax3.hxx>
+#include <ElSLib.hxx>
 #include <gp_Circ.hxx>
 #include <gp_Pln.hxx>
 
@@ -612,6 +613,69 @@ OBShape *ob_shell(const OBShape *s, const int32_t *faces, int32_t count, double 
             return nullptr;
         }
         return wrap(mk.Shape(), "Wandstärke ergab nichts");
+    });
+}
+
+OBShape *ob_cylinder_face_offset(const OBShape *s, int32_t face, double a, double b) {
+    return guarded("Fläche versetzen", [&]() -> OBShape * {
+        if (face < 0 || face >= s->faces.Extent()) {
+            setError("Fläche nicht gefunden");
+            return nullptr;
+        }
+        TopoDS_Face f = TopoDS::Face(s->faces(face + 1));
+        BRepAdaptor_Surface surf(f);
+        if (surf.GetType() != GeomAbs_Cylinder) {
+            setError("Nur ebene und zylindrische Flächen können extrudiert werden");
+            return nullptr;
+        }
+        gp_Cylinder cyl = surf.Cylinder();
+        double u0, u1, v0, v1;
+        BRepTools::UVBounds(f, u0, u1, v0, v1);
+        double um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+        // Does the face normal point away from the axis (outer face) or towards it (bore)?
+        gp_Pnt p;
+        gp_Vec du, dv;
+        ElSLib::D1(um, vm, cyl, p, du, dv);
+        gp_Vec n = du.Crossed(dv);
+        if (f.Orientation() == TopAbs_REVERSED) n.Reverse();
+        gp_Ax1 axis = cyl.Axis();
+        gp_Vec radial(gp_Pnt(axis.Location().XYZ() + gp_Vec(axis.Location(), p).Dot(gp_Vec(axis.Direction())) * axis.Direction().XYZ()), p);
+        double sign = n.Dot(radial) >= 0 ? 1 : -1;
+        double r = cyl.Radius();
+        double lo = std::min(r + sign * a, r + sign * b), hi = std::max(r + sign * a, r + sign * b);
+        if (hi - lo < 1e-7) {
+            setError("Abstand darf nicht 0 sein");
+            return nullptr;
+        }
+        if (lo < 1e-6) {
+            setError("Der Radius würde 0 oder kleiner");
+            return nullptr;
+        }
+        // Section in the half plane at u0, revolved around the axis over the face's angle.
+        gp_Cylinder cLo = cyl, cHi = cyl;
+        cLo.SetRadius(lo);
+        cHi.SetRadius(hi);
+        BRepBuilderAPI_MakePolygon poly(ElSLib::Value(u0, v0, cLo), ElSLib::Value(u0, v0, cHi),
+                                        ElSLib::Value(u0, v1, cHi), ElSLib::Value(u0, v1, cLo), Standard_True);
+        BRepBuilderAPI_MakeFace section(poly.Wire(), Standard_True);
+        if (!section.IsDone()) {
+            setError("Fläche versetzen fehlgeschlagen");
+            return nullptr;
+        }
+        double angle = std::min(u1 - u0, 2 * M_PI);
+        // Revolve the way u grows.
+        gp_Pnt q;
+        gp_Vec qu, qv;
+        ElSLib::D1(u0, vm, cyl, q, qu, qv);
+        gp_Vec rq(gp_Pnt(axis.Location().XYZ() + gp_Vec(axis.Location(), q).Dot(gp_Vec(axis.Direction())) * axis.Direction().XYZ()), q);
+        gp_Ax1 turn = gp_Vec(axis.Direction()).Crossed(rq).Dot(qu) >= 0 ? axis : axis.Reversed();
+        BRepPrimAPI_MakeRevol rev(section.Face(), turn, angle >= 2 * M_PI - 1e-9 ? 2 * M_PI : angle);
+        rev.Build();
+        if (!rev.IsDone()) {
+            setError("Fläche versetzen fehlgeschlagen");
+            return nullptr;
+        }
+        return wrap(rev.Shape(), "Fläche versetzen ergab nichts");
     });
 }
 
